@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Augen-Check Pro</title>
+    
+    <link rel="manifest" href="data:application/json;base64,ewogICJuYW1lIjogIkF1Z2VuLUNoZWNrIiwKICAic2hvcnRfbmFtZSI6ICJBdWdlbiIsCiAgInN0YXJ0X3VybCI6ICIuIiwKICAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwKICAiYmFja2dyb3VuZF9jb2xvciI6ICIjZmZmZmZmIiwKICAidGhlbWVfY29sb3IiOiAiIzIxOTZmMyIKfQ==">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/822/822102.png">
+    <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/822/822102.png">
+
+    <style>
+        :root { --primary: #2196f3; --success: #4caf50; --danger: #f44336; --gray: #9e9e9e; }
+        body { font-family: -apple-system, system-ui, sans-serif; margin: 15px; background: #f0f2f5; color: #1c1e21; }
+        .card { background: white; padding: 20px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        h2 { margin-top: 0; display: flex; align-items: center; gap: 10px; font-size: 1.2rem; }
+        .flex { display: flex; gap: 12px; margin: 15px 0; }
+        
+        button { flex: 1; padding: 14px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; transition: transform 0.1s, opacity 0.2s; }
+        button:active { transform: scale(0.98); opacity: 0.8; }
+        
+        .btn-yes { background: var(--success); color: white; }
+        .btn-no { background: var(--danger); color: white; }
+        .btn-reset { background: none; color: var(--gray); font-size: 0.75rem; text-decoration: underline; border: none; cursor: pointer; padding: 0; margin-top: 15px; display: block; width: 100%; text-align: center; }
+        
+        /* Statistik-Visualisierung */
+        .progress-container { margin: 10px 0; }
+        .progress-label { font-size: 0.85rem; font-weight: bold; margin-bottom: 4px; display: flex; justify-content: space-between; }
+        .progress-bg { background: #eee; height: 12px; border-radius: 6px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        
+        /* Verlauf */
+        .log { max-height: 150px; overflow-y: auto; background: #fafafa; border: 1px solid #eee; padding: 10px; border-radius: 8px; font-size: 0.8rem; margin-top: 15px; }
+        .log-item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f0f0f0; }
+        .log-item:last-child { border-bottom: none; }
+        .val-ja { color: var(--success); font-weight: bold; }
+        .val-nein { color: var(--danger); font-weight: bold; }
+        
+        .info-text { font-size: 0.75rem; color: #777; text-align: center; margin-top: 20px; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+    <h1 style="text-align: center; margin-bottom: 25px;">Augen-Check Pro 👁️</h1>
+
+    <div class="card">
+        <h2>🔵 Linkes Auge</h2>
+        <div class="flex">
+            <button class="btn-yes" onclick="addEntry('L', 'Ja')">Ja</button>
+            <button class="btn-no" onclick="addEntry('L', 'Nein')">Nein</button>
+        </div>
+        
+        <div class="progress-container">
+            <div class="progress-label">
+                <span>Erfolgsquote</span>
+                <span id="statsL">0%</span>
+            </div>
+            <div class="progress-bg"><div id="barL" class="progress-fill"></div></div>
+        </div>
+
+        <div id="logL" class="log"></div>
+        <button class="btn-reset" onclick="resetData('L')">Verlauf & Statistik Links löschen</button>
+    </div>
+
+    <div class="card">
+        <h2>🔴 Rechtes Auge</h2>
+        <div class="flex">
+            <button class="btn-yes" onclick="addEntry('R', 'Ja')">Ja</button>
+            <button class="btn-no" onclick="addEntry('R', 'Nein')">Nein</button>
+        </div>
+        
+        <div class="progress-container">
+            <div class="progress-label">
+                <span>Erfolgsquote</span>
+                <span id="statsR">0%</span>
+            </div>
+            <div class="progress-bg"><div id="barR" class="progress-fill"></div></div>
+        </div>
+
+        <div id="logR" class="log"></div>
+        <button class="btn-reset" onclick="resetData('R')">Verlauf & Statistik Rechts löschen</button>
+    </div>
+
+    <p class="info-text">
+        Tipp: Stelle dir einen Handy-Wecker auf 5:00 Uhr.<br>
+        Daten werden nur lokal auf deinem Gerät gespeichert.
+    </p>
+
+    <script>
+        // Versions-Key für den Speicher, um Konflikte zu vermeiden
+        const STORAGE_KEY = 'eyeStats_Final_V3';
+        let data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || { L: [], R: [] };
+
+        function addEntry(eye, val) {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+            const timeStr = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+            
+            data[eye].unshift({ date: `${dateStr}, ${timeStr}`, val: val });
+            save();
+            render();
+        }
+
+        function resetData(eye) {
+            const label = eye === 'L' ? 'Linkes Auge' : 'Rechtes Auge';
+            if(confirm(`Möchtest du alle Daten für das ${label} wirklich löschen?`)) {
+                data[eye] = [];
+                save();
+                render();
+            }
+        }
+
+        function save() { 
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); 
+        }
+
+        function render() {
+            ['L', 'R'].forEach(eye => {
+                const eyeData = data[eye];
+                const yesCount = eyeData.filter(d => d.val === 'Ja').length;
+                const total = eyeData.length;
+                const quote = total > 0 ? Math.round((yesCount / total) * 100) : 0;
+
+                // Statistik Text & Balken
+                document.getElementById(`stats${eye}`).innerText = `${quote}% (${yesCount}/${total})`;
+                document.getElementById(`bar${eye}`).style.width = quote + "%";
+                
+                // Verlauf Liste
+                const logEl = document.getElementById(`log${eye}`);
+                if (eyeData.length === 0) {
+                    logEl.innerHTML = '<div style="text-align:center; color:#999; padding:10px;">Noch keine Einträge</div>';
+                } else {
+                    logEl.innerHTML = eyeData.map(d => `
+                        <div class="log-item">
+                            <span>${d.date}</span>
+                            <span class="val-${d.val.toLowerCase()}">${d.val}</span>
+                        </div>
+                    `).join('');
+                }
+            });
+        }
+
+        // Browser-Benachrichtigung anfragen
+        async function requestNotificationPermission() {
+            if ("Notification" in window && Notification.permission !== "granted") {
+                await Notification.requestPermission();
+            }
+        }
+
+        window.onload = () => {
+            render();
+            requestNotificationPermission();
+        };
+    </script>
+</body>
+</html>
